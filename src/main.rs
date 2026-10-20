@@ -1,17 +1,12 @@
-use async_openai::{Client, config::OpenAIConfig};
+use async_openai::config::OpenAIConfig;
 use clap::Parser;
 use env_logger::Env;
-use log::{debug, error};
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
-use std::{collections::HashSet, env, process};
+use std::{env, process};
 
-use crate::{
-    chat_message::{ChatMessage, UserContent},
-    chat_tools::{AvailableTool, ToolRegistry},
-    skills::{Skill, format_system_skills_message},
-};
+use crate::{agent::Agent, chat_message::ChatMessage, chat_tools::AvailableTool, skills::Skill};
 
+mod agent;
 mod chat_message;
 mod chat_tools;
 mod skills;
@@ -52,135 +47,13 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .with_api_base(base_url)
         .with_api_key(api_key);
 
-    let client = Client::with_config(config);
     let skills = Skill::load_skills()?;
 
-    let tool_registry = ToolRegistry::init(skills.clone());
-
-    let skills_message = ChatMessage::System {
-        content: chat_message::SystemContent::String(format_system_skills_message(&skills)),
-        name: None,
-    };
-
-    let mut messages = vec![skills_message];
-
-    let message = init_user_message(&args.prompt, &skills);
-    messages.extend(message);
-
-    let mut request = ChatRequest {
-        messages,
-        model: args.model.to_string(),
-        tools: tool_registry.available_tools(),
-    };
-
-    loop {
-        let request_str = serde_json::to_string_pretty(&request.messages)?;
-        debug!("Request: {}", &request_str);
-
-        let response: Value = client.chat().create_byot(&request).await?;
-
-        let response_pretty = serde_json::to_string_pretty(&response)?;
-        debug!("Response: {}", &response_pretty);
-
-        if let message_str = &response["choices"][0]["message"] {
-            let message: ChatMessage = serde_json::from_value(message_str.clone())?;
-            request.messages.push(message);
-        }
-
-        let result = handle_response(response, &tool_registry);
-        if let Some(tool_message) = result {
-            request.messages.push(tool_message);
-        } else {
-            break;
-        }
-    }
+    let agent = Agent::new(config, skills);
+    let result = agent.execute(&args.prompt, &args.model).await?;
+    println!("{result}");
 
     Ok(())
-}
-
-#[derive(PartialEq, Debug)]
-enum SkillsState {
-    Skills,
-    Args,
-}
-
-fn init_user_message(prompt: &str, skills: &[Skill]) -> Vec<ChatMessage> {
-    if prompt.starts_with("/") {
-        let skills_set: HashSet<String> = skills.iter().map(|s| s.name.clone()).collect();
-        let skills_parts: Vec<&str> = prompt.split(" ").collect();
-        let mut skills_to_invoke = vec![];
-        let mut arguments = vec![];
-        let mut state = SkillsState::Skills;
-        for param in skills_parts {
-            debug!("Searching param: {} <{:?}>", param, state);
-            if state == SkillsState::Skills
-                && param.starts_with("/")
-                && skills_set.contains(&param[1..].to_string())
-            {
-                let skill_name = &param[1..];
-                for s in skills {
-                    if s.name == skill_name {
-                        skills_to_invoke.push(s);
-                    }
-                }
-            } else {
-                state = SkillsState::Args;
-                arguments.push(param);
-            }
-        }
-        debug!("Skills to invoke: {:?}", skills_to_invoke);
-        skills_to_invoke
-            .iter()
-            .map(|s| {
-                let content = s.load_content(&arguments);
-                ChatMessage::User {
-                    content: UserContent::String(content),
-                    name: None,
-                }
-            })
-            .collect()
-    } else {
-        vec![ChatMessage::User {
-            content: UserContent::String(prompt.to_string()),
-            name: None,
-        }]
-    }
-}
-
-fn handle_response(response: Value, tool_registry: &ToolRegistry) -> Option<ChatMessage> {
-    let mut result = None;
-    let message = &response["choices"][0]["message"];
-    debug!("Response message: {:?}", message);
-    if let Some(tool_calls) = message["tool_calls"].as_array()
-        && !tool_calls.is_empty()
-    {
-        for tool_call in tool_calls {
-            match tool_call["type"].as_str() {
-                Some("function") => {
-                    let function = &tool_call["function"];
-                    let content = tool_registry.execute(
-                        function["name"].as_str().unwrap(),
-                        function["arguments"].as_str().unwrap(),
-                    );
-                    let id = tool_call["id"].as_str().unwrap();
-
-                    result = Some(ChatMessage::Tool {
-                        content,
-                        tool_call_id: id.to_string(),
-                    })
-                }
-                _ => todo!(),
-            }
-        }
-    } else if let Some(content) = message["content"].as_str()
-        && !content.is_empty()
-    {
-        println!("{}", content);
-    } else {
-        error!("{:?}", response);
-    }
-
-    result
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
