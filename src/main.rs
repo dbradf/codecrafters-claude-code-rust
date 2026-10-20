@@ -1,15 +1,10 @@
 use async_openai::{Client, config::OpenAIConfig};
 use clap::Parser;
 use env_logger::Env;
-use log::{debug, error, info};
+use log::{debug, error};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use std::{
-    collections::HashSet,
-    env, fs,
-    path::PathBuf,
-    process::{self, Command},
-};
+use std::{collections::HashSet, env, process};
 
 use crate::{
     chat_message::{ChatMessage, UserContent},

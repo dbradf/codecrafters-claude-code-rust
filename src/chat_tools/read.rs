@@ -1,5 +1,6 @@
 use std::{collections::HashMap, fs, path::PathBuf};
 
+use log::debug;
 use serde::Deserialize;
 use serde_json::json;
 
@@ -43,6 +44,11 @@ impl ChatTool for ReadTool {
     fn execute(&self, arguments: &str) -> String {
         let args: ReadArgs = serde_json::from_str(arguments).unwrap();
         let path = PathBuf::from(&args.file_path);
+
+        debug!("Reading: {}", &path.to_str().unwrap());
+        if !path.exists() {
+            return format!("{}: No such file or directory", path.to_str().unwrap());
+        }
 
         if path.is_dir() {
             format!("{} is a directory", path.to_str().unwrap())
