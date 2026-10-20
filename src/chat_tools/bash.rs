@@ -3,7 +3,7 @@ use std::{collections::HashMap, process::Command};
 use serde::Deserialize;
 use serde_json::json;
 
-use super::{AvailableTool, ChatTool, ToolCallFunction, ToolCallFunctionParameters};
+use super::{AvailableTool, ToolCallFunction, ToolCallFunctionParameters};
 
 #[derive(Debug, Deserialize)]
 struct BashArgs {
@@ -16,10 +16,8 @@ impl BashTool {
     pub fn new() -> Self {
         Self {}
     }
-}
 
-impl ChatTool for BashTool {
-    fn define(&self) -> AvailableTool {
+    pub fn define(&self) -> AvailableTool {
         let mut parameters = HashMap::new();
         parameters.insert(
             "command".to_string(),
@@ -40,7 +38,7 @@ impl ChatTool for BashTool {
         }
     }
 
-    fn execute(&self, arguments: &str) -> String {
+    pub fn execute(&self, arguments: &str) -> String {
         let args: BashArgs = serde_json::from_str(arguments).unwrap();
         let command: Vec<&str> = args.command.split_ascii_whitespace().collect();
         let result = Command::new(command[0]).args(&command[1..]).output();

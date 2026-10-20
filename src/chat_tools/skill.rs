@@ -5,7 +5,7 @@ use serde_json::json;
 
 use crate::skills::Skill;
 
-use super::{AvailableTool, ChatTool, ToolCallFunction, ToolCallFunctionParameters};
+use super::{AvailableTool, ToolCallFunction, ToolCallFunctionParameters};
 
 #[derive(Debug, Deserialize)]
 struct SkillArgs {
@@ -21,10 +21,8 @@ impl SkillTool {
     pub fn new(skills: Vec<Skill>) -> Self {
         Self { skills }
     }
-}
 
-impl ChatTool for SkillTool {
-    fn define(&self) -> AvailableTool {
+    pub fn define(&self) -> AvailableTool {
         let mut parameters = HashMap::new();
         parameters.insert(
             "name".to_string(),
@@ -49,7 +47,7 @@ impl ChatTool for SkillTool {
         }
     }
 
-    fn execute(&self, arguments: &str) -> String {
+    pub fn execute(&self, arguments: &str) -> String {
         let args: SkillArgs = serde_json::from_str(arguments).unwrap();
 
         let argument_str = args.args.unwrap_or_default();

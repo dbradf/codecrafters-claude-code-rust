@@ -22,22 +22,44 @@ pub struct AvailableTool {
     function: ToolCallFunction,
 }
 
-pub trait ChatTool {
-    fn define(&self) -> AvailableTool;
-    fn execute(&self, arguments: &str) -> String;
+pub enum ChatTool {
+    Read(ReadTool),
+    Write(WriteTool),
+    Bash(BashTool),
+    Skill(SkillTool),
+}
+
+impl ChatTool {
+    pub fn define(&self) -> AvailableTool {
+        match self {
+            ChatTool::Read(tool) => tool.define(),
+            ChatTool::Write(tool) => tool.define(),
+            ChatTool::Bash(tool) => tool.define(),
+            ChatTool::Skill(tool) => tool.define(),
+        }
+    }
+
+    pub fn execute(&self, arguments: &str) -> String {
+        match self {
+            ChatTool::Read(tool) => tool.execute(arguments),
+            ChatTool::Write(tool) => tool.execute(arguments),
+            ChatTool::Bash(tool) => tool.execute(arguments),
+            ChatTool::Skill(tool) => tool.execute(arguments),
+        }
+    }
 }
 
 pub struct ToolRegistry {
-    tools: HashMap<String, Box<dyn ChatTool>>,
+    tools: HashMap<String, ChatTool>,
 }
 
 impl ToolRegistry {
     pub fn init(skills: Vec<Skill>) -> Self {
-        let mut tools: HashMap<String, Box<dyn ChatTool>> = HashMap::new();
-        tools.insert("Read".into(), Box::new(ReadTool::new()));
-        tools.insert("Write".into(), Box::new(WriteTool::new()));
-        tools.insert("Bash".into(), Box::new(BashTool::new()));
-        tools.insert("Skill".into(), Box::new(SkillTool::new(skills)));
+        let mut tools: HashMap<String, ChatTool> = HashMap::new();
+        tools.insert("Read".into(), ChatTool::Read(ReadTool::new()));
+        tools.insert("Write".into(), ChatTool::Write(WriteTool::new()));
+        tools.insert("Bash".into(), ChatTool::Bash(BashTool::new()));
+        tools.insert("Skill".into(), ChatTool::Skill(SkillTool::new(skills)));
 
         Self { tools }
     }

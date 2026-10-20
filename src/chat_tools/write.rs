@@ -4,7 +4,7 @@ use log::debug;
 use serde::Deserialize;
 use serde_json::json;
 
-use super::{AvailableTool, ChatTool, ToolCallFunction, ToolCallFunctionParameters};
+use super::{AvailableTool, ToolCallFunction, ToolCallFunctionParameters};
 
 #[derive(Debug, Deserialize)]
 struct WriteArgs {
@@ -18,10 +18,8 @@ impl WriteTool {
     pub fn new() -> Self {
         Self {}
     }
-}
 
-impl ChatTool for WriteTool {
-    fn define(&self) -> AvailableTool {
+    pub fn define(&self) -> AvailableTool {
         let mut parameters = HashMap::new();
         parameters.insert(
             "file_path".to_string(),
@@ -46,7 +44,7 @@ impl ChatTool for WriteTool {
         }
     }
 
-    fn execute(&self, arguments: &str) -> String {
+    pub fn execute(&self, arguments: &str) -> String {
         let args: WriteArgs = serde_json::from_str(arguments).unwrap();
 
         debug!("Writing file: {}", &args.file_path);
