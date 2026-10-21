@@ -1,5 +1,6 @@
 use std::collections::HashMap;
 
+use async_openai::config::OpenAIConfig;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -39,12 +40,12 @@ impl ChatTool {
         }
     }
 
-    pub fn execute(&self, arguments: &str) -> String {
+    pub async fn execute(&self, arguments: &str) -> String {
         match self {
             ChatTool::Read(tool) => tool.execute(arguments),
             ChatTool::Write(tool) => tool.execute(arguments),
             ChatTool::Bash(tool) => tool.execute(arguments),
-            ChatTool::Skill(tool) => tool.execute(arguments),
+            ChatTool::Skill(tool) => tool.execute(arguments).await,
         }
     }
 }
@@ -54,19 +55,22 @@ pub struct ToolRegistry {
 }
 
 impl ToolRegistry {
-    pub fn init(skills: Vec<Skill>) -> Self {
+    pub fn init(skills: Vec<Skill>, model: String, config: OpenAIConfig) -> Self {
         let mut tools: HashMap<String, ChatTool> = HashMap::new();
         tools.insert("Read".into(), ChatTool::Read(ReadTool::new()));
         tools.insert("Write".into(), ChatTool::Write(WriteTool::new()));
         tools.insert("Bash".into(), ChatTool::Bash(BashTool::new()));
-        tools.insert("Skill".into(), ChatTool::Skill(SkillTool::new(skills)));
+        tools.insert(
+            "Skill".into(),
+            ChatTool::Skill(SkillTool::new(skills, model, config)),
+        );
 
         Self { tools }
     }
 
-    pub fn execute(&self, name: &str, arguments: &str) -> String {
+    pub async fn execute(&self, name: &str, arguments: &str) -> String {
         let tool = self.tools.get(name).unwrap();
-        tool.execute(arguments)
+        tool.execute(arguments).await
     }
 
     pub fn available_tools(&self) -> Vec<AvailableTool> {

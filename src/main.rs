@@ -49,7 +49,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let skills = Skill::load_skills()?;
 
-    let agent = Agent::new(config, skills);
+    let agent = Agent::new(config, skills, args.model.clone());
     let result = agent.execute(&args.prompt, &args.model).await?;
     println!("{result}");
 

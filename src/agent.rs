@@ -19,8 +19,8 @@ pub struct Agent {
 }
 
 impl Agent {
-    pub fn new(config: OpenAIConfig, skills: Vec<Skill>) -> Self {
-        let tool_registry = ToolRegistry::init(skills.clone());
+    pub fn new(config: OpenAIConfig, skills: Vec<Skill>, model: String) -> Self {
+        let tool_registry = ToolRegistry::init(skills.clone(), model, config.clone());
 
         Self {
             client: Client::with_config(config),
@@ -54,7 +54,7 @@ impl Agent {
             let message: ChatMessage = serde_json::from_value(message_str.clone())?;
             request.messages.push(message);
 
-            match self.handle_response(response) {
+            match self.handle_response(response).await {
                 ResponseResult::ToolResult(chat_messages) => {
                     request.messages.extend(chat_messages);
                 }
@@ -66,7 +66,7 @@ impl Agent {
         }
     }
 
-    fn handle_response(&self, response: Value) -> ResponseResult {
+    async fn handle_response(&self, response: Value) -> ResponseResult {
         let message = &response["choices"][0]["message"];
         debug!("Response message: {:?}", message);
         if let Some(tool_calls) = message["tool_calls"].as_array()
@@ -77,10 +77,13 @@ impl Agent {
                 match tool_call["type"].as_str() {
                     Some("function") => {
                         let function = &tool_call["function"];
-                        let content = self.tool_registry.execute(
-                            function["name"].as_str().unwrap(),
-                            function["arguments"].as_str().unwrap(),
-                        );
+                        let content = self
+                            .tool_registry
+                            .execute(
+                                function["name"].as_str().unwrap(),
+                                function["arguments"].as_str().unwrap(),
+                            )
+                            .await;
                         let id = tool_call["id"].as_str().unwrap();
 
                         tool_results.push(ChatMessage::Tool {

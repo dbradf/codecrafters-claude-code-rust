@@ -16,6 +16,7 @@ pub struct Skill {
     pub description: String,
     pub content: String,
     pub path: String,
+    pub use_subagent: bool,
 }
 
 pub fn format_system_skills_message(skills: &[Skill]) -> String {
@@ -30,6 +31,7 @@ pub fn format_system_skills_message(skills: &[Skill]) -> String {
 struct SkillFrontmatter {
     name: String,
     description: String,
+    context: Option<String>,
 }
 
 impl Skill {
@@ -63,6 +65,7 @@ impl Skill {
             description: frontmatter.description,
             content: body.to_string(),
             path: dir.to_str().unwrap().to_string(),
+            use_subagent: frontmatter.context.unwrap_or_default() == "fork",
         })
     }
 
@@ -140,6 +143,7 @@ mod tests {
             description: "description".into(),
             content: "Deploy to $0 in region $1. Full request was: $ARGUMENTS".into(),
             path: "".to_string(),
+            use_subagent: false,
         };
 
         let actual = skill.load_content(&["staging".into(), "eu-west".into()]);
@@ -155,6 +159,7 @@ mod tests {
             description: "description".into(),
             content: "Deploy to $0 in region $11. Full request was: $ARGUMENTS".into(),
             path: "".to_string(),
+            use_subagent: false,
         };
 
         let actual = skill.load_content(&["staging".into(), "eu-west".into()]);
