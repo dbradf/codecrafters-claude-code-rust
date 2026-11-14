@@ -1,8 +1,10 @@
-use std::{collections::HashMap, fs, path::PathBuf};
+use std::{collections::HashMap, fs, path::PathBuf, rc::Rc};
 
 use log::debug;
 use serde::Deserialize;
 use serde_json::json;
+
+use crate::chat_tools::lsp::lsp_service::LspService;
 
 use super::{AvailableTool, ToolCallFunction, ToolCallFunctionParameters};
 
@@ -12,11 +14,13 @@ struct WriteArgs {
     content: String,
 }
 
-pub struct WriteTool {}
+pub struct WriteTool {
+    lsp_service: Rc<LspService>,
+}
 
 impl WriteTool {
-    pub fn new() -> Self {
-        Self {}
+    pub fn new(lsp_service: Rc<LspService>) -> Self {
+        Self { lsp_service }
     }
 
     pub fn define(&self) -> AvailableTool {
@@ -55,6 +59,8 @@ impl WriteTool {
         }
 
         fs::write(&args.file_path, &args.content).unwrap();
+        self.lsp_service.document_update(&path);
+        debug!("Updating file: {}", path.to_str().unwrap());
         "".to_string()
     }
 }

@@ -1,4 +1,4 @@
-use std::{collections::HashMap, path::PathBuf};
+use std::{collections::HashMap, path::PathBuf, rc::Rc};
 
 use log::debug;
 use serde::Deserialize;
@@ -22,11 +22,11 @@ struct LspArgs {
 }
 
 pub struct LspTool {
-    lsp_service: LspService,
+    lsp_service: Rc<LspService>,
 }
 
 impl LspTool {
-    pub fn new(lsp_service: LspService) -> Self {
+    pub fn new(lsp_service: Rc<LspService>) -> Self {
         Self { lsp_service }
     }
 

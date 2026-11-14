@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::{collections::HashMap, rc::Rc};
 
 use async_openai::config::OpenAIConfig;
 use log::debug;
@@ -64,15 +64,19 @@ pub struct ToolRegistry {
 
 impl ToolRegistry {
     pub fn init(skills: Vec<Skill>, model: String, config: OpenAIConfig) -> Self {
+        let lsp_service = Rc::new(LspService::new());
         let mut tools: HashMap<String, ChatTool> = HashMap::new();
         tools.insert("Read".into(), ChatTool::Read(ReadTool::new()));
-        tools.insert("Write".into(), ChatTool::Write(WriteTool::new()));
+        tools.insert(
+            "Write".into(),
+            ChatTool::Write(WriteTool::new(lsp_service.clone())),
+        );
         tools.insert("Bash".into(), ChatTool::Bash(BashTool::new()));
         tools.insert(
             "Skill".into(),
             ChatTool::Skill(SkillTool::new(skills, model, config)),
         );
-        tools.insert("LSP".into(), ChatTool::Lsp(LspTool::new(LspService::new())));
+        tools.insert("LSP".into(), ChatTool::Lsp(LspTool::new(lsp_service)));
 
         Self { tools }
     }

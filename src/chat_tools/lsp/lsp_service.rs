@@ -68,18 +68,71 @@ impl LspService {
         self.lsp_client.is_some()
     }
 
-    pub fn did_open(&self, path: &Path) {
+    pub fn document_update(&self, path: &Path) {
+        if let Some(lsp_client) = &self.lsp_client {
+            let uri = Url::from_file_path(path.canonicalize().unwrap()).unwrap();
+            if self.seen_files.borrow().contains_key(&uri.to_string()) {
+                self.did_change(path);
+                return;
+            }
+            self.did_open(path);
+        }
+    }
+
+    pub fn did_change(&self, path: &Path) {
+        if let Some(lsp_client) = &self.lsp_client {
+            let uri = Url::from_file_path(path.canonicalize().unwrap()).unwrap();
+            let new_version = if let Some(version) = self.seen_files.borrow().get(&uri.to_string())
+            {
+                let contents = fs::read_to_string(path).unwrap();
+
+                let payload = json!({
+                    "method": "textDocument/didChange",
+                    "params": {
+                        "textDocument": {
+                            "uri": &uri.to_string(),
+                            "version": version + 1,
+                        },
+                        "contentChanges": [
+                            {
+                            "text": contents,
+                            }
+                        ]
+                    }
+                });
+
+                lsp_client.call("notify", &payload).unwrap();
+                version + 1
+            } else {
+                0
+            };
+            self.seen_files
+                .borrow_mut()
+                .insert(uri.to_string(), new_version);
+        }
+    }
+
+    fn lookup_language(&self, path: &Path) -> String {
+        if let Some(lsp_client) = &self.lsp_client {
+            let extension = path.extension().unwrap_or_default().to_str().unwrap();
+            let lookup_extension = format!(".{}", extension);
+            lsp_client
+                .extension_to_language
+                .get(&lookup_extension)
+                .unwrap()
+                .to_string()
+        } else {
+            "".into()
+        }
+    }
+
+    fn did_open(&self, path: &Path) {
         if let Some(lsp_client) = &self.lsp_client {
             let uri = Url::from_file_path(path.canonicalize().unwrap()).unwrap();
             if self.seen_files.borrow().contains_key(&uri.to_string()) {
                 return;
             }
-            let extension = path.extension().unwrap_or_default().to_str().unwrap();
-            let lookup_extension = format!(".{}", extension);
-            let language_id = lsp_client
-                .extension_to_language
-                .get(&lookup_extension)
-                .unwrap();
+            let language_id = self.lookup_language(path);
             let contents = fs::read_to_string(path).unwrap();
             let payload = json!({
                 "method": "textDocument/didOpen",
@@ -134,7 +187,12 @@ impl LspService {
                 }
             });
 
-            serde_json::from_value(lsp_client.call("request", &payload).unwrap()).unwrap()
+            dbg!(&payload);
+
+            let result = lsp_client.call("request", &payload).unwrap();
+            dbg!(&result);
+
+            serde_json::from_value(result).unwrap()
         } else {
             DefinitionResult::default()
         }
