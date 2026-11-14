@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::{
-    chat_tools::lsp::{LspTool, lsp_client::LspClient},
+    chat_tools::lsp::{LspTool, lsp_service::LspService},
     skills::Skill,
 };
 
@@ -72,12 +72,7 @@ impl ToolRegistry {
             "Skill".into(),
             ChatTool::Skill(SkillTool::new(skills, model, config)),
         );
-        tools.insert(
-            "LSP".into(),
-            ChatTool::Lsp(LspTool::new(
-                LspClient::from_environment().expect("Failed to initialize LSP client"),
-            )),
-        );
+        tools.insert("LSP".into(), ChatTool::Lsp(LspTool::new(LspService::new())));
 
         Self { tools }
     }
