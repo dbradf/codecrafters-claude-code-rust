@@ -1,4 +1,9 @@
-use std::{collections::HashMap, fs, path::PathBuf};
+use std::{
+    cell::RefCell,
+    collections::{HashMap, HashSet},
+    fs,
+    path::{Path, PathBuf},
+};
 
 use log::debug;
 use serde::Deserialize;
@@ -20,18 +25,22 @@ struct LspArgs {
 
 pub struct LspTool {
     lsp_client: Option<LspClient>,
+    seen_files: RefCell<HashSet<String>>,
 }
 
 impl LspTool {
     pub fn new(lsp_client: Option<LspClient>) -> Self {
-        Self { lsp_client }
+        Self {
+            lsp_client,
+            seen_files: RefCell::new(HashSet::new()),
+        }
     }
 
     pub fn define(&self) -> AvailableTool {
         let mut parameters = HashMap::new();
         parameters.insert(
             "operation".to_string(),
-            json!({ "type": "string", "enum": vec!["goToDefinition"] }),
+            json!({ "type": "string", "enum": vec!["goToDefinition", "findReferences"] }),
         );
         parameters.insert(
             "filePath".to_string(),
@@ -75,24 +84,86 @@ impl LspTool {
             return "LSP is not implemented yet".into();
         }
 
-        if args.operation == "goToDefinition" {
-            self.goto_definition(args)
-        } else {
-            "LSP is not implemented yet".into()
+        match args.operation.as_str() {
+            "goToDefinition" => self.goto_definition(args),
+            "findReferences" => self.find_references(args),
+            _ => "LSP is not implemented yet".into(),
         }
     }
 
-    fn goto_definition(&self, args: LspArgs) -> String {
+    fn find_references(&self, args: LspArgs) -> String {
         if let Some(lsp_client) = &self.lsp_client {
             let path = PathBuf::from(&args.file_path);
             let uri = Url::from_file_path(path.canonicalize().unwrap()).unwrap();
+            self.did_open(&path);
+            let payload = json!({
+                "method": "textDocument/references",
+                "params": {
+                    "textDocument": { "uri": &uri.to_string()},
+                    "position": { "line": args.line - 1, "character": args.character - 1},
+                    "context": { "includeDeclaration": true}
+                }
+            });
+
+            let results: Vec<DefinitionResult> =
+                serde_json::from_value(lsp_client.call("request", &payload).unwrap()).unwrap();
+
+            if results.is_empty() {
+                return "No references found.".into();
+            }
+
+            let mut references: HashMap<String, Vec<Range>> = HashMap::new();
+            let mut total_count = 0;
+            for result in results {
+                total_count += 1;
+                if let Some(ranges) = references.get_mut(&result.uri) {
+                    ranges.push(result.range);
+                } else {
+                    references.insert(result.uri, vec![result.range]);
+                }
+            }
+
+            let file_result: Vec<String> = references
+                .iter()
+                .map(|(uri, ranges)| {
+                    let formatted_ranges: Vec<String> = ranges
+                        .iter()
+                        .map(|r| format!("  Line {}:{}", r.start.line + 1, r.start.character + 1))
+                        .collect();
+                    let file = Url::parse(uri).unwrap();
+                    let file_path = file.to_file_path().unwrap();
+                    format!(
+                        "{}\n{}",
+                        file_path.to_str().unwrap(),
+                        formatted_ranges.join("\n")
+                    )
+                })
+                .collect();
+
+            format!(
+                "Found {} references across {} files:\n\n{}",
+                total_count,
+                references.len(),
+                file_result.join("\n\n")
+            )
+        } else {
+            "".into()
+        }
+    }
+
+    fn did_open(&self, path: &Path) {
+        if let Some(lsp_client) = &self.lsp_client {
+            let uri = Url::from_file_path(path.canonicalize().unwrap()).unwrap();
+            if self.seen_files.borrow().contains(&uri.to_string()) {
+                return;
+            }
             let extension = path.extension().unwrap_or_default().to_str().unwrap();
             let lookup_extension = format!(".{}", extension);
             let language_id = lsp_client
                 .extension_to_language
                 .get(&lookup_extension)
                 .unwrap();
-            let contents = fs::read_to_string(&path).unwrap();
+            let contents = fs::read_to_string(path).unwrap();
             let payload = json!({
                 "method": "textDocument/didOpen",
                 "params": {
@@ -106,6 +177,15 @@ impl LspTool {
             });
 
             lsp_client.call("notify", &payload).unwrap();
+            self.seen_files.borrow_mut().insert(uri.to_string());
+        }
+    }
+
+    fn goto_definition(&self, args: LspArgs) -> String {
+        if let Some(lsp_client) = &self.lsp_client {
+            let path = PathBuf::from(&args.file_path);
+            self.did_open(&path);
+            let uri = Url::from_file_path(path.canonicalize().unwrap()).unwrap();
 
             let request_payload = json!({
                 "method": "textDocument/definition",
