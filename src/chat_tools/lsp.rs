@@ -1,8 +1,9 @@
-use std::{collections::HashMap, path::PathBuf};
+use std::{collections::HashMap, fs, path::PathBuf};
 
 use log::debug;
 use serde::Deserialize;
-use serde_json::json;
+use serde_json::{Value, json};
+use url::Url;
 
 use crate::chat_tools::lsp_client::LspClient;
 
@@ -69,13 +70,81 @@ impl LspTool {
     pub fn execute(&self, arguments: &str) -> String {
         dbg!(&arguments);
         let args: LspArgs = serde_json::from_str(arguments).unwrap();
-        let path = PathBuf::from(&args.file_path);
 
         if self.lsp_client.is_none() {
             return "LSP is not implemented yet".into();
         }
 
-        debug!("Reading: {}", path.to_str().unwrap());
-        "LSP is not implemented yet".into()
+        if args.operation == "goToDefinition" {
+            self.goto_definition(args)
+        } else {
+            "LSP is not implemented yet".into()
+        }
     }
+
+    fn goto_definition(&self, args: LspArgs) -> String {
+        if let Some(lsp_client) = &self.lsp_client {
+            let path = PathBuf::from(&args.file_path);
+            let uri = Url::from_file_path(path.canonicalize().unwrap()).unwrap();
+            let extension = path.extension().unwrap_or_default().to_str().unwrap();
+            let lookup_extension = format!(".{}", extension);
+            let language_id = lsp_client
+                .extension_to_language
+                .get(&lookup_extension)
+                .unwrap();
+            let contents = fs::read_to_string(&path).unwrap();
+            let payload = json!({
+                "method": "textDocument/didOpen",
+                "params": {
+                    "textDocument": {
+                        "uri": &uri.to_string(),
+                        "languageId": language_id,
+                        "version": 1,
+                        "text": contents,
+                    }
+                }
+            });
+
+            lsp_client.call("notify", &payload).unwrap();
+
+            let request_payload = json!({
+                "method": "textDocument/definition",
+                "params": {
+                    "textDocument": { "uri": &uri.to_string()},
+                    "position": { "line": args.line - 1, "character": args.character - 1}
+                }
+            });
+            let result: DefinitionResult =
+                serde_json::from_value(lsp_client.call("request", &request_payload).unwrap())
+                    .unwrap();
+            let file = Url::parse(&result.uri).unwrap();
+            let file_path = file.to_file_path().unwrap();
+            format!(
+                "Defined in {}:{}:{}",
+                file_path.to_str().unwrap(),
+                result.range.start.line + 1,
+                result.range.start.character + 1
+            )
+        } else {
+            "".into()
+        }
+    }
+}
+
+#[derive(Debug, Deserialize)]
+struct Location {
+    line: usize,
+    character: usize,
+}
+
+#[derive(Debug, Deserialize)]
+struct Range {
+    start: Location,
+    end: Location,
+}
+
+#[derive(Debug, Deserialize)]
+struct DefinitionResult {
+    uri: String,
+    range: Range,
 }
