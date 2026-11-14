@@ -1,12 +1,18 @@
 use std::collections::HashMap;
 
 use async_openai::config::OpenAIConfig;
+use log::debug;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::skills::Skill;
+use crate::{
+    chat_tools::{lsp::LspTool, lsp_client::LspClient},
+    skills::Skill,
+};
 
 mod bash;
+mod lsp;
+mod lsp_client;
 mod read;
 mod skill;
 mod write;
@@ -28,6 +34,7 @@ pub enum ChatTool {
     Write(WriteTool),
     Bash(BashTool),
     Skill(SkillTool),
+    Lsp(LspTool),
 }
 
 impl ChatTool {
@@ -37,6 +44,7 @@ impl ChatTool {
             ChatTool::Write(tool) => tool.define(),
             ChatTool::Bash(tool) => tool.define(),
             ChatTool::Skill(tool) => tool.define(),
+            ChatTool::Lsp(tool) => tool.define(),
         }
     }
 
@@ -46,6 +54,7 @@ impl ChatTool {
             ChatTool::Write(tool) => tool.execute(arguments),
             ChatTool::Bash(tool) => tool.execute(arguments),
             ChatTool::Skill(tool) => tool.execute(arguments).await,
+            ChatTool::Lsp(tool) => tool.execute(arguments),
         }
     }
 }
@@ -64,11 +73,18 @@ impl ToolRegistry {
             "Skill".into(),
             ChatTool::Skill(SkillTool::new(skills, model, config)),
         );
+        tools.insert(
+            "LSP".into(),
+            ChatTool::Lsp(LspTool::new(
+                LspClient::from_environment().expect("Failed to initialize LSP client"),
+            )),
+        );
 
         Self { tools }
     }
 
     pub async fn execute(&self, name: &str, arguments: &str) -> String {
+        debug!("Executing tool {}", name);
         let tool = self.tools.get(name).unwrap();
         tool.execute(arguments).await
     }
