@@ -6,13 +6,12 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::{
-    chat_tools::{lsp::LspTool, lsp_client::LspClient},
+    chat_tools::lsp::{LspTool, lsp_client::LspClient},
     skills::Skill,
 };
 
 mod bash;
 mod lsp;
-mod lsp_client;
 mod read;
 mod skill;
 mod write;

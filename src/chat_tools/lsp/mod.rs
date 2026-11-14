@@ -7,10 +7,12 @@ use std::{
 
 use log::debug;
 use serde::Deserialize;
-use serde_json::{Value, json};
+use serde_json::json;
 use url::Url;
 
-use crate::chat_tools::lsp_client::LspClient;
+pub mod lsp_client;
+
+use crate::chat_tools::lsp::lsp_client::LspClient;
 
 use super::{AvailableTool, ToolCallFunction, ToolCallFunctionParameters};
 
