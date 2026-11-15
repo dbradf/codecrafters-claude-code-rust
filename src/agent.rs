@@ -49,9 +49,11 @@ impl Agent {
         };
 
         loop {
+            // dbg!(&request.messages.last());
             let response: Value = self.client.chat().create_byot(&request).await?;
             let message_str = &response["choices"][0]["message"];
             let message: ChatMessage = serde_json::from_value(message_str.clone())?;
+            // dbg!(&message);
             request.messages.push(message);
 
             match self.handle_response(response).await {
@@ -132,7 +134,7 @@ fn init_user_message(prompt: &str, skills: &[Skill]) -> Vec<ChatMessage> {
             debug!("Searching param: {} <{:?}>", param, state);
             if state == SkillsState::Skills
                 && param.starts_with("/")
-                && skills_set.contains(&param[1..].to_string())
+                && skills_set.contains(&param[1..])
             {
                 let skill_name = &param[1..];
                 for s in skills {

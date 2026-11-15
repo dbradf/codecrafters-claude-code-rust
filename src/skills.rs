@@ -146,7 +146,7 @@ mod tests {
             use_subagent: false,
         };
 
-        let actual = skill.load_content(&["staging".into(), "eu-west".into()]);
+        let actual = skill.load_content(&["staging", "eu-west"]);
         let expected =
             "Deploy to staging in region eu-west. Full request was: staging eu-west".to_string();
         assert_eq!(actual, expected);
@@ -162,7 +162,7 @@ mod tests {
             use_subagent: false,
         };
 
-        let actual = skill.load_content(&["staging".into(), "eu-west".into()]);
+        let actual = skill.load_content(&["staging", "eu-west"]);
         let expected =
             "Deploy to staging in region . Full request was: staging eu-west".to_string();
         assert_eq!(actual, expected);

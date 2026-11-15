@@ -1,6 +1,5 @@
 use std::{collections::HashMap, path::PathBuf, rc::Rc};
 
-use log::debug;
 use serde::Deserialize;
 use serde_json::json;
 use url::Url;

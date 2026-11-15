@@ -59,6 +59,7 @@ impl ChatTool {
 }
 
 pub struct ToolRegistry {
+    lsp_service: Rc<LspService>,
     tools: HashMap<String, ChatTool>,
 }
 
@@ -76,15 +77,23 @@ impl ToolRegistry {
             "Skill".into(),
             ChatTool::Skill(SkillTool::new(skills, model, config)),
         );
-        tools.insert("LSP".into(), ChatTool::Lsp(LspTool::new(lsp_service)));
+        tools.insert(
+            "LSP".into(),
+            ChatTool::Lsp(LspTool::new(lsp_service.clone())),
+        );
 
-        Self { tools }
+        Self { tools, lsp_service }
     }
 
     pub async fn execute(&self, name: &str, arguments: &str) -> String {
         debug!("Executing tool {}", name);
         let tool = self.tools.get(name).unwrap();
-        tool.execute(arguments).await
+        let result = tool.execute(arguments).await;
+        let diagnostics = self.lsp_service.get_diagnostics();
+        if !diagnostics.is_empty() {
+            dbg!(&diagnostics);
+        }
+        format!("{}\n{}", result, diagnostics)
     }
 
     pub fn available_tools(&self) -> Vec<AvailableTool> {

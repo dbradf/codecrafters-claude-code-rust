@@ -46,11 +46,16 @@ impl BashTool {
 
         match result {
             Ok(output) => {
-                if output.status.success() {
-                    String::from_utf8_lossy(&output.stdout).to_string()
-                } else {
-                    String::from_utf8_lossy(&output.stderr).to_string()
-                }
+                let stdout = String::from_utf8_lossy(&output.stdout).to_string();
+                let stderr = String::from_utf8_lossy(&output.stderr).to_string();
+                let result = format!("<stdout>{stdout}</stdout>\n<stderr>{stderr}</stderr>");
+                // dbg!(&result);
+                result
+                // if output.status.success() {
+                //     String::from_utf8_lossy(&output.stdout).to_string()
+                // } else {
+                //     String::from_utf8_lossy(&output.stderr).to_string()
+                // }
             }
             Err(err) => err.to_string(),
         }
