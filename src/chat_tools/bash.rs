@@ -40,8 +40,9 @@ impl BashTool {
 
     pub fn execute(&self, arguments: &str) -> String {
         let args: BashArgs = serde_json::from_str(arguments).unwrap();
-        let command: Vec<&str> = args.command.split_ascii_whitespace().collect();
-        let result = Command::new(command[0]).args(&command[1..]).output();
+        // Run the command through a real shell so that pipelines, redirects,
+        // quoting, and other shell features work as expected.
+        let result = Command::new("bash").arg("-c").arg(&args.command).output();
 
         match result {
             Ok(output) => {
