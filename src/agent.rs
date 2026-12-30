@@ -1,4 +1,4 @@
-use anyhow::{Result, bail};
+use anyhow::Result;
 use std::collections::HashSet;
 
 use async_openai::{Client, config::OpenAIConfig};

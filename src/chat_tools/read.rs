@@ -43,7 +43,7 @@ impl ReadTool {
         let args: ReadArgs = serde_json::from_str(arguments).unwrap();
         let path = PathBuf::from(&args.file_path);
 
-        debug!("Reading: {}", &path.to_str().unwrap());
+        debug!("Reading: {}", path.to_str().unwrap());
         if !path.exists() {
             return format!("{}: No such file or directory", path.to_str().unwrap());
         }

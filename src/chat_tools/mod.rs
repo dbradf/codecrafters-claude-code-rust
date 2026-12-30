@@ -92,7 +92,6 @@ impl ToolRegistry {
     pub fn available_tools(&self) -> Vec<AvailableTool> {
         self.tools
             .values()
-            .into_iter()
             .map(|t| t.define())
             .collect()
     }

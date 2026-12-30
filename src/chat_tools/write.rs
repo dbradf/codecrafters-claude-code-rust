@@ -47,7 +47,7 @@ impl WriteTool {
     pub fn execute(&self, arguments: &str) -> String {
         let args: WriteArgs = serde_json::from_str(arguments).unwrap();
 
-        debug!("Writing file: {}", &args.file_path);
+        debug!("Writing file: {}", args.file_path);
 
         let path = PathBuf::from(&args.file_path);
         if !path.exists() {

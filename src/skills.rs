@@ -117,7 +117,7 @@ fn parse_argument(running: &str, arguments: &[&str]) -> String {
         return arguments.join(" ");
     }
 
-    let index = if running.chars().nth(0).unwrap().is_numeric() {
+    let index = if running.chars().next().unwrap().is_numeric() {
         running.parse::<usize>().unwrap()
     } else {
         let re = Regex::new(r"ARGUMENTS[(?P<index>\d+)]").unwrap();
@@ -129,7 +129,7 @@ fn parse_argument(running: &str, arguments: &[&str]) -> String {
         }
     };
 
-    return arguments.get(index).unwrap_or(&&"").to_string();
+    arguments.get(index).unwrap_or(&"").to_string()
 }
 
 #[cfg(test)]

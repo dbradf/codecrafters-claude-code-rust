@@ -1,10 +1,10 @@
-use std::{cell::RefCell, collections::HashMap, fs, path::PathBuf};
+use std::{collections::HashMap, path::PathBuf};
 
 use log::debug;
 use serde::Deserialize;
 use serde_json::json;
 
-use crate::chat_tools::{lsp, lsp_client::LspClient};
+use crate::chat_tools::lsp_client::LspClient;
 
 use super::{AvailableTool, ToolCallFunction, ToolCallFunctionParameters};
 
@@ -75,7 +75,7 @@ impl LspTool {
             return "LSP is not implemented yet".into();
         }
 
-        debug!("Reading: {}", &path.to_str().unwrap());
+        debug!("Reading: {}", path.to_str().unwrap());
         "LSP is not implemented yet".into()
     }
 }
