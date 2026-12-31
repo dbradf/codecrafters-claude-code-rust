@@ -61,6 +61,7 @@ impl Agent {
                     request.messages.extend(chat_messages);
                 }
                 ResponseResult::Output(output) => {
+                    dbg!(&request.messages);
                     return Ok(output);
                 }
                 ResponseResult::None => todo!(),

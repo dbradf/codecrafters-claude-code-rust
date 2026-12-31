@@ -140,6 +140,7 @@ impl LspService {
         if self.seen_files.borrow().is_empty() {
             return "".into();
         }
+
         if let Some(lsp_client) = &self.lsp_client {
             let cursor = *self.diagnostic_cursor.borrow();
             let payload = json!({
@@ -204,9 +205,9 @@ impl LspService {
     }
 
     pub fn document_update(&self, path: &Path) {
+        dbg!(&path);
         if let Some(lsp_client) = &self.lsp_client {
-            let uri = Url::from_file_path(path.canonicalize().unwrap()).unwrap();
-            if self.seen_files.borrow().contains_key(&uri.to_string()) {
+            if self.lookup_seen_files(path).is_some() {
                 self.did_change(path);
                 return;
             }
@@ -217,8 +218,7 @@ impl LspService {
     pub fn did_change(&self, path: &Path) {
         if let Some(lsp_client) = &self.lsp_client {
             let uri = Url::from_file_path(path.canonicalize().unwrap()).unwrap();
-            let new_version = if let Some(version) = self.seen_files.borrow().get(&uri.to_string())
-            {
+            let new_version = if let Some(version) = self.lookup_seen_files(path) {
                 let contents = fs::read_to_string(path).unwrap();
 
                 let payload = json!({
@@ -241,9 +241,7 @@ impl LspService {
             } else {
                 0
             };
-            self.seen_files
-                .borrow_mut()
-                .insert(uri.to_string(), new_version);
+            self.update_seen_files(path, new_version);
         }
     }
 
@@ -261,10 +259,32 @@ impl LspService {
         }
     }
 
+    fn normalize_file_path(&self, file: &Path) -> String {
+        let base = std::env::current_dir().unwrap();
+        file.strip_prefix(&base)
+            .unwrap_or(file)
+            .to_str()
+            .unwrap()
+            .to_string()
+    }
+
+    fn lookup_seen_files(&self, path: &Path) -> Option<usize> {
+        let normalized_path = self.normalize_file_path(&path.canonicalize().unwrap());
+        self.seen_files.borrow().get(&normalized_path).copied()
+    }
+
+    fn update_seen_files(&self, path: &Path, version: usize) {
+        let normalized_path = self.normalize_file_path(&path.canonicalize().unwrap());
+
+        self.seen_files
+            .borrow_mut()
+            .insert(normalized_path, version);
+    }
+
     fn did_open(&self, path: &Path) {
         if let Some(lsp_client) = &self.lsp_client {
             let uri = Url::from_file_path(path.canonicalize().unwrap()).unwrap();
-            if self.seen_files.borrow().contains_key(&uri.to_string()) {
+            if self.lookup_seen_files(path).is_some() {
                 return;
             }
             let language_id = self.lookup_language(path);
@@ -282,7 +302,7 @@ impl LspService {
             });
 
             lsp_client.call("notify", &payload).unwrap();
-            self.seen_files.borrow_mut().insert(uri.to_string(), 1);
+            self.update_seen_files(path, 1);
         }
     }
 
@@ -310,7 +330,12 @@ impl LspService {
         }
     }
 
-    pub fn goto_definition(&self, path: &Path, line: usize, character: usize) -> DefinitionResult {
+    pub fn goto_definition(
+        &self,
+        path: &Path,
+        line: usize,
+        character: usize,
+    ) -> GotoDefinitionResult {
         if let Some(lsp_client) = &self.lsp_client {
             self.did_open(path);
             let uri = Url::from_file_path(path.canonicalize().unwrap()).unwrap();
@@ -322,14 +347,25 @@ impl LspService {
                 }
             });
 
-            dbg!(&payload);
+            let result: DefinitionResult =
+                serde_json::from_value(lsp_client.call("request", &payload).unwrap()).unwrap();
 
-            let result = lsp_client.call("request", &payload).unwrap();
-            dbg!(&result);
-
-            serde_json::from_value(result).unwrap()
+            let file = Url::parse(&result.uri).unwrap();
+            let file_path = file.to_file_path().unwrap();
+            GotoDefinitionResult {
+                file: self.normalize_file_path(&file_path),
+                range: result.range,
+            }
         } else {
-            DefinitionResult::default()
+            GotoDefinitionResult {
+                file: "".to_string(),
+                range: Range::default(),
+            }
         }
     }
+}
+
+pub struct GotoDefinitionResult {
+    pub file: String,
+    pub range: Range,
 }

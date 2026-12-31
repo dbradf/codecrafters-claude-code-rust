@@ -1,4 +1,8 @@
-use std::{collections::HashMap, path::PathBuf, rc::Rc};
+use std::{
+    collections::HashMap,
+    path::{Path, PathBuf},
+    rc::Rc,
+};
 
 use serde::Deserialize;
 use serde_json::json;
@@ -116,7 +120,7 @@ impl LspTool {
                 let file_path = file.to_file_path().unwrap();
                 format!(
                     "{}\n{}",
-                    file_path.to_str().unwrap(),
+                    normalize_file(&file_path),
                     formatted_ranges.join("\n")
                 )
             })
@@ -136,13 +140,20 @@ impl LspTool {
             .lsp_service
             .goto_definition(&path, args.line, args.character);
 
-        let file = Url::parse(&result.uri).unwrap();
-        let file_path = file.to_file_path().unwrap();
         format!(
             "Defined in {}:{}:{}",
-            file_path.to_str().unwrap(),
+            result.file,
             result.range.start.line + 1,
             result.range.start.character + 1
         )
     }
+}
+
+fn normalize_file(file: &Path) -> String {
+    let base = std::env::current_dir().unwrap();
+    file.strip_prefix(&base)
+        .unwrap_or(file)
+        .to_str()
+        .unwrap()
+        .to_string()
 }
