@@ -149,13 +149,11 @@ impl LspService {
             });
 
             let result = lsp_client.call("notifications", &payload);
-            // dbg!(&result);
             if result.is_err() {
                 return "".into();
             }
             let notifications: NotificationResult =
                 serde_json::from_value(result.unwrap()).unwrap();
-            // dbg!(&notifications);
             self.diagnostic_cursor.replace(notifications.cursor);
 
             let mut report = vec![];
@@ -167,7 +165,15 @@ impl LspService {
                         continue;
                     }
                     let uri = Url::parse(&params.uri).unwrap();
-                    let file = uri.to_file_path().unwrap();
+                    let file_path = uri.to_file_path().unwrap();
+                    let last_sent = self.lookup_seen_files(&file_path);
+                    if let Some(report_version) = params.version
+                        && let Some(last_sent_version) = last_sent
+                        && report_version < last_sent_version
+                    {
+                        continue;
+                    }
+                    let file = file_path;
                     let diags: Vec<ReportDiag> = params
                         .diagnostics
                         .iter()
